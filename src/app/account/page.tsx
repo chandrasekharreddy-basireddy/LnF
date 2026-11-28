@@ -8,6 +8,7 @@ import { PushToggle } from '@/components/push-toggle';
 import { buildWhatsAppLink } from '@/lib/whatsapp';
 import { AccountForm, DeleteAccount } from '@/components/account-form';
 import { StatusChip } from '@/components/status-chip';
+import { Banner } from '@/components/banner';
 import { formatDate } from '@/lib/validation';
 import { SignOutForm } from '@/components/sign-out-form';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -20,6 +21,10 @@ export default async function AccountPage() {
   const user = await currentUser();
   if (!user) redirect('/sign-in?next=/account');
   const items = await myItems();
+  // a first-time reporter's listing goes to the desk before it reaches the board.
+  // Without this line, posting something and finding nothing on the board reads
+  // as a broken site.
+  const awaitingReview = items.filter((i) => i.status === 'pending_moderation').length;
   const push = await myPushState();
   const pushConfigured = vapidConfig({
     publicKey: env.vapidPublicKey,
@@ -57,6 +62,17 @@ export default async function AccountPage() {
                 <div className="table-wrap">
                   <table className="data">
                     <thead>
+                      {awaitingReview > 0 ? (
+                        <tr>
+                          <td colSpan={5}>
+                            <Banner tone="info" title="Waiting for the desk">
+                              {awaitingReview === 1 ? 'One of your listings is' : `${awaitingReview} of your listings are`} with the
+                              desk for a quick check. They appear on the board once approved, usually within a few hours. You do
+                              not need to post again.
+                            </Banner>
+                          </td>
+                        </tr>
+                      ) : null}
                       <tr>
                         <th scope="col">Item</th>
                         <th scope="col">Type</th>

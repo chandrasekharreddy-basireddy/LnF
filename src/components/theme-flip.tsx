@@ -1,7 +1,5 @@
 'use client';
 
-import { useTransition } from 'react';
-import { setTheme } from '@/lib/actions/theme';
 
 type Mode = 'light' | 'dark';
 
@@ -18,19 +16,18 @@ function effectiveTheme(): Mode {
  * already correct in its first byte.
  */
 export function ThemeFlip() {
-  const [pending, startTransition] = useTransition();
 
   const flip = () => {
     const next: Mode = effectiveTheme() === 'dark' ? 'light' : 'dark';
 
-    // paint immediately, persist in the background
+    // Paint and persist without touching the server. The cookie is not
+    // httpOnly — it has to be readable by the first paint — so the browser can
+    // write it. Going through a server action made a cosmetic toggle wait for a
+    // full round trip and an RSC re-render of the page.
     document.documentElement.setAttribute('data-theme', next);
-
-    const data = new FormData();
-    data.set('theme', next);
-    startTransition(() => {
-      void setTheme(data);
-    });
+    document.cookie = `lnf-theme=${next}; path=/; max-age=31536000; samesite=lax${
+      location.protocol === 'https:' ? '; secure' : ''
+    }`;
   };
 
   return (
@@ -38,7 +35,6 @@ export function ThemeFlip() {
       type="button"
       className="theme-flip"
       onClick={flip}
-      disabled={pending}
       aria-label="Switch between light and dark theme"
       title="Light / dark"
     >

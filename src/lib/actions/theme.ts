@@ -1,7 +1,6 @@
 'use server';
 
 import { cookies } from 'next/headers';
-import { revalidatePath } from 'next/cache';
 import { str } from '@/lib/validation';
 
 /**
@@ -24,5 +23,6 @@ export async function setTheme(formData: FormData): Promise<void> {
     store.delete('lnf-theme');
   }
 
-  revalidatePath('/');
+  // No revalidatePath: every page that reads this cookie is force-dynamic, so
+  // there is no cache to bust and asking for one re-rendered the whole route.
 }
