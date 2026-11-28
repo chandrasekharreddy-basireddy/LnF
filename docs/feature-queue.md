@@ -37,3 +37,35 @@ green on `main`.
 
 Claim-proof attachments reverse the promise on `/legal/privacy` that identity documents are never
 uploaded. Do not build it until the owner says so in writing; keep it unchecked until then.
+
+## The queue is exhausted — run of 2026-11-29
+
+Items 1–9 are all done. Item 5 is the only unchecked row, and it is blocked on a written decision
+rather than on code. So this run had **no next unchecked feature to build**: it shipped nothing,
+ticked nothing, and added no migration. Writing a feature that is not in this file would have put
+work on `main` that nobody asked for, and that is not what "the next unchecked feature" means.
+
+What the run did check, read-only, on a clean clone of `f784439` with Node 22.23.5:
+
+- `npm run lint`, `npm test` (18 files, 265 tests), `npm run typecheck`, `npm run build` and
+  `node scripts/smoke.mjs` (35 routes, all checks passed, no server errors) are green locally, and
+  CI was green on `main` for that commit.
+- The top entry on `docs/final-audit-2026-11-28.md`'s "Knowingly left" list — forms losing what a
+  person typed when the server rejects it — is already shipped, not outstanding:
+  `src/components/form-draft.tsx` (`useFormDraft`) is wired into `report-form`, `hand-in-form` and
+  `public-claim-form`. That audit document is stale on this point; the code is not.
+
+Candidates for the next row. None of these is started, and none is ticked — each needs a decision
+from the owner before it becomes a queue item, because the choice between them is a product choice,
+not a build-loop one:
+
+1. **Claim-proof attachments** — the blocked item 5. Needs the privacy-notice decision in writing.
+2. **Distinct error states on `/items/[ref]` and `/claims/[ref]`** — a network failure currently
+   renders as a 404, which tells the reader the item may have been removed.
+3. **A signed-in smoke pass** — a mock session cookie, so the staff and account routes are rendered
+   by the gate. This is the gap named at the end of `docs/custody-timeline.md`.
+4. **A real browser running the service worker** — `docs/offline.md` says the worker's behaviour on
+   a dropped connection is still unproven; Playwright is already a dependency.
+5. **Mobile 360px polish and focus restoration** — needs a browser to judge, not code alone.
+
+Until one of these is written into the table above, a run should stop here rather than invent one.
