@@ -39,8 +39,10 @@ export function useFormDraft<T extends { ok: boolean }>(state: T) {
       if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
         if (field.type === 'file' || field.type === 'hidden') continue;
         if (field.value === '') field.value = value;
-      } else if (field instanceof HTMLSelectElement && field.value === '') {
-        field.value = value;
+      } else if (field instanceof HTMLSelectElement) {
+        // a select resets to its first option, not to empty, so compare to the
+        // snapshot rather than to ''
+        if (field.value !== value) field.value = value;
       }
     }
     snapshot.current = null;

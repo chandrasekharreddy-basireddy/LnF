@@ -53,7 +53,7 @@ export default async function LabelPage({ params }: { params: Promise<{ ref: str
           </div>
           <div>
             <dt>Expires</dt>
-            <dd>{formatDate(item.eventDate)}</dd>
+            <dd>{formatDate(item.expiresAt ?? item.eventDate)}</dd>
           </div>
         </dl>
 

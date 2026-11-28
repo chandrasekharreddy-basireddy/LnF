@@ -124,7 +124,9 @@ export async function verifyOtp(_prev: AuthState, formData: FormData): Promise<A
   redirect(next);
 }
 
-export async function signOut(): Promise<void> {
+export async function signOut(formData?: FormData): Promise<void> {
+  const endpoint = formData ? String(formData.get('endpoint') ?? '') : '';
+  if (endpoint) await forgetDevicePush(endpoint);
   const supabase = await supabaseServer();
   const { error } = await supabase.auth.signOut();
 

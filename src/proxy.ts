@@ -35,7 +35,8 @@ function buildCsp(nonce: string, dev: boolean): string {
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob:${origin ? ` ${origin}` : ''}`,
     "font-src 'self' data:",
-    `connect-src 'self'${origin ? ` ${origin}` : ''}`,
+    // Realtime is a websocket: https alone blocks the chat from ever going live
+    `connect-src 'self'${origin ? ` ${origin} ${origin.replace('https://', 'wss://')}` : ''}`,
     // the worker that keeps the app installable and serves the offline page
     "worker-src 'self'",
     "manifest-src 'self'",

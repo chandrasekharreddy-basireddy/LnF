@@ -123,10 +123,10 @@ export async function GET(request: NextRequest) {
   }
 
   const summary = (data ?? {}) as Summary;
-  const email = await dispatchOutbox(admin);
-  const storage = await drainStorageQueue(admin);
 
-  // matches only exist as in-app notifications unless something queues the mail
+  // matches only exist as in-app notifications unless something queues the mail,
+  // and they must be queued BEFORE the drain or they wait a full day for the
+  // next run
   let matches = { queued: 0, note: '' as string };
   try {
     const { data: matchResult, error: matchError } = await admin.rpc('queue_match_alerts', { p_limit: 25 });
@@ -135,6 +135,9 @@ export async function GET(request: NextRequest) {
   } catch {
     matches = { queued: 0, note: 'unreachable' };
   }
+
+  const email = await dispatchOutbox(admin);
+  const storage = await drainStorageQueue(admin);
   const paths = summary.photoPaths ?? [];
   let photosDeleted = 0;
 

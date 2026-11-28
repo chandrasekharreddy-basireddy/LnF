@@ -447,7 +447,7 @@ export async function staffItem(ref: string) {
     const supabase = await supabaseServer();
     const { data } = await supabase.rpc('staff_item_detail', { p_ref: ref });
     return data as {
-      item: PublicItem;
+      item: PublicItem & { expiresAt?: string };
       private: { hasAnswer: boolean; notes: string | null; serial: string | null; bin: string | null; finderContact: string | null };
       contactEmail: string | null;
       claims: { ref: string; status: string; createdAt: string; answerMatched: boolean; proof: string | null; reason: string | null; claimant: string; claimantEmail: string | null }[];
