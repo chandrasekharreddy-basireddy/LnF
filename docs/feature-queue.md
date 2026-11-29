@@ -187,3 +187,26 @@ Verified on a clean clone of `bd7678a` (Node 22.23.5, `ulimit -v unlimited`, bui
 Not done this run: no feature, no migration, nothing applied to the live project — there was no
 queue row to build. Unchanged blocker: item 5 needs the owner's decision on `/legal/privacy` in
 writing, and the five candidates above each need to be chosen by the owner before they become a row.
+
+## Run of 2026-11-30, 04:08 IST — no next item; the anon EXECUTE surface, probed
+
+No feature was built and nothing was ticked. Item 5 is the only unchecked row and it is blocked on a
+written decision, so there is no next unchecked feature to build. `main` is `314c074`.
+
+Verified on a clean clone of `314c074` (Node 22.23.5, `ulimit -v unlimited`, build against
+`scripts/mock-supabase.mjs`): `npm run lint`, `npm test` (19 files, 271 tests), `npm run typecheck`,
+`npm run build` and `node scripts/smoke.mjs` (35 routes, "all checks passed", no server errors) all
+pass. CI is green on `314c074` — `verify`, `e2e` and `Migrations against a real Postgres`.
+
+New this run, and read-only: the last item on `docs/final-audit-2026-11-28.md`'s "Knowingly left"
+list — six functions on default `PUBLIC` EXECUTE — was probed against the live project rather than
+guessed at. Of everything `anon` can execute, `handle_new_user()`, `queue_push_for_notification()`
+and `touch_updated_at()` are trigger functions and raise when called directly; `is_staff()`,
+`is_admin()`, `public_trust()`, `search_items()`, `board_stats()` and the intake functions are meant
+to be callable. The one real gap is `next_item_ref()`, `next_claim_ref()` and `next_dispute_ref()`:
+plain functions any caller may invoke to burn reference numbers. That is a nuisance, not a
+disclosure, and it is deliberately not fixed here — a revoke would be unasked-for work on `main` in
+a run that has no queue row to build.
+
+Unchanged blocker: item 5 needs the owner's decision on `/legal/privacy` in writing, and the five
+candidates earlier in this file each need to be chosen before they become a row.
