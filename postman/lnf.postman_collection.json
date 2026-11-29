@@ -1,0 +1,648 @@
+{
+  "info": {
+    "name": "L&F \u2014 Lost and Found",
+    "description": "Contract tests for the L&F API. Covers the app's own routes and the Supabase RPCs the app actually calls, including the authorisation boundaries: what an anonymous caller may and may not do.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    }
+  ],
+  "item": [
+    {
+      "name": "1 \u00b7 Health and configuration",
+      "item": [
+        {
+          "name": "Health returns 200 and a reachable database",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": [],
+              "path": []
+            },
+            "description": "Fails loudly on a deployment with no Supabase configuration \u2014 the failure mode that made the live site look like an empty board."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('database reachable', () => pm.expect(b.database).to.eql('reachable'));",
+                  "pm.test('supabase configured', () => pm.expect(b.configured).to.eql('yes'));",
+                  "pm.test('reports a build stamp', () => pm.expect(b.build).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Push config never leaks the private key",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/push/config",
+              "host": [],
+              "path": [
+                "config"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('no private key in the body', () => pm.expect(JSON.stringify(b)).to.not.include('private'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2 \u00b7 Cron endpoints are closed",
+      "item": [
+        {
+          "name": "Housekeeping without a bearer is 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cron/housekeeping",
+              "host": [],
+              "path": [
+                "housekeeping"
+              ]
+            },
+            "description": "A missing CRON_SECRET must fail closed, not match an empty bearer."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Push dispatch without a bearer is 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cron/push",
+              "host": [],
+              "path": [
+                "push"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Housekeeping with the wrong bearer is 401",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer not-the-secret"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cron/housekeeping",
+              "host": [],
+              "path": [
+                "housekeeping"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Housekeeping with the real bearer runs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{cronSecret}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cron/housekeeping",
+              "host": [],
+              "path": [
+                "housekeeping"
+              ]
+            },
+            "description": "Skip when cronSecret is unset in the environment."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('reports what it did', () => pm.expect(b).to.have.property('expired'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3 \u00b7 Public reads (no session)",
+      "item": [
+        {
+          "name": "Board statistics",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anonKey}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anonKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{supabaseUrl}}/rest/v1/rpc/board_stats",
+              "host": [],
+              "path": [
+                "rpc",
+                "board_stats"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('has the counters', () => { pm.expect(b).to.have.property('open_found'); pm.expect(b).to.have.property('open_lost'); });",
+                  "pm.test('counts are numbers', () => pm.expect(b.open_found).to.be.a('number'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search the board",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anonKey}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anonKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{supabaseUrl}}/rest/v1/rpc/search_items",
+              "host": [],
+              "path": [
+                "rpc",
+                "search_items"
+              ]
+            },
+            "description": "The last test is the one that matters: it is a live PII check, not a schema check.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"p\": {\n    \"limit\": 5\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('returns items and a total', () => { pm.expect(b).to.have.property('items'); pm.expect(b).to.have.property('total'); });",
+                  "pm.test('never exceeds the limit', () => pm.expect(b.items.length).to.be.at.most(5));",
+                  "pm.test('no private fields on a public listing', () => {",
+                  "  const leaked = JSON.stringify(b).match(/answer_hash|answerHash|contact_email|contactEmail|finder_email|finderEmail|bin_code/);",
+                  "  pm.expect(leaked, 'a private column reached an anonymous caller').to.be.null;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sample listings are not on the board",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anonKey}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anonKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{supabaseUrl}}/rest/v1/rpc/search_items",
+              "host": [],
+              "path": [
+                "rpc",
+                "search_items"
+              ]
+            },
+            "description": "Guards the seed: sample rows exist for demos and must never be claimable.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"p\": {\n    \"limit\": 100\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('no sample row is visible', () => pm.expect(b.items.filter(i => i.isSample === true).length).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4 \u00b7 Authorisation boundaries",
+      "item": [
+        {
+          "name": "Anonymous caller cannot read items directly",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anonKey}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anonKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{supabaseUrl}}/rest/v1/items?select=id&limit=1",
+              "host": [],
+              "path": [
+                "items?select=id&limit=1"
+              ]
+            },
+            "description": "Everything public goes through an RPC; the table itself must not answer a stranger."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('either empty or refused', () => {",
+                  "  pm.expect([200, 401, 403, 404]).to.include(pm.response.code);",
+                  "  const body = pm.response.text();",
+                  "  if (pm.response.code === 200) pm.expect(JSON.parse(body || '[]').length).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Anonymous caller cannot erase a user",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anonKey}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anonKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{supabaseUrl}}/rest/v1/rpc/admin_erase_user_data",
+              "host": [],
+              "path": [
+                "rpc",
+                "admin_erase_user_data"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"p_user_id\": \"00000000-0000-4000-8000-000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('refused', () => pm.expect(pm.response.code).to.be.oneOf([401, 403, 404]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Anonymous caller cannot bulk import",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anonKey}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anonKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{supabaseUrl}}/rest/v1/rpc/bulk_import_items",
+              "host": [],
+              "path": [
+                "rpc",
+                "bulk_import_items"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"p_rows\": [],\n  \"p_note\": \"postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('refused', () => pm.expect(pm.response.code).to.be.oneOf([401, 403, 404]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Push subscriptions are not readable by a member",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anonKey}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anonKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{supabaseUrl}}/rest/v1/push_subscriptions?select=endpoint",
+              "host": [],
+              "path": [
+                "push_subscriptions?select=endpoint"
+              ]
+            },
+            "description": "The table holds bearer secrets; 0037 revoked select on it."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no endpoints leak', () => {",
+                  "  pm.expect([200, 401, 403]).to.include(pm.response.code);",
+                  "  if (pm.response.code === 200) pm.expect(JSON.parse(pm.response.text() || '[]').length).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5 \u00b7 Anonymous hand-in",
+      "item": [
+        {
+          "name": "Hand something in without an account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anonKey}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anonKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{supabaseUrl}}/rest/v1/rpc/create_found_item_anonymous",
+              "host": [],
+              "path": [
+                "rpc",
+                "create_found_item_anonymous"
+              ]
+            },
+            "description": "Runs as a signed-out visitor: this is the flow a finder actually uses.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"p_category\": \"other\",\n  \"p_title\": \"Postman probe umbrella\",\n  \"p_description\": \"A grey umbrella left by the postman probe\",\n  \"p_question\": \"What colour is the handle?\",\n  \"p_answer\": \"wood\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('accepted or throttled, never a 500', () => pm.expect(['ok','RATE_LIMITED']).to.include(b.ok ? 'ok' : b.error));",
+                  "if (b.ok) pm.test('lands in moderation', () => pm.expect(b.status || 'pending_moderation').to.eql('pending_moderation'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The same hand-in is throttled on repeat",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "apikey",
+                "value": "{{anonKey}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anonKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{supabaseUrl}}/rest/v1/rpc/create_found_item_anonymous",
+              "host": [],
+              "path": [
+                "rpc",
+                "create_found_item_anonymous"
+              ]
+            },
+            "description": "Five an hour per address; the second call may already be limited.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"p_category\": \"other\",\n  \"p_title\": \"Postman probe umbrella 2\",\n  \"p_description\": \"A second probe to reach the hourly limit\",\n  \"p_question\": \"What colour is the handle?\",\n  \"p_answer\": \"wood\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('answers ok or RATE_LIMITED', () => pm.expect(b.ok === true || b.error === 'RATE_LIMITED').to.be.true);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

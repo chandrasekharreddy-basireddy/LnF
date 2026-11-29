@@ -108,3 +108,15 @@ build → client-bundle guardrail) and `e2e` (Playwright + axe, 37 passing, 2 vi
 skips). Two things are deliberately left to a human: connecting Vercel, and pasting the
 service-role key if you want photo cleanup and email retries driven by the Vercel cron.
 Neither blocks launch — `pg_cron` already runs retention.
+
+## API tests (Postman)
+
+`postman/` holds a 15-request contract suite covering the app's own routes and the Supabase RPCs
+behind every page, including the authorisation boundaries — what an anonymous caller may and may
+not do.
+
+```bash
+npx newman run postman/lnf.postman_collection.json -e postman/lnf.postman_environment.json
+```
+
+See [postman/README.md](postman/README.md).
