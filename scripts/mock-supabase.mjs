@@ -501,7 +501,7 @@ export function startMock(port = 54321) {
       return send(res, 200, STATS);
     }
     if (path === '/rest/v1/rpc/get_public_item') {
-      const item = ITEMS.find((i) => i.ref.toLowerCase() === String(json.p_ref).toLowerCase());
+      const item = MOCK_ITEMS.find((i) => i.ref.toLowerCase() === String(json.p_ref).toLowerCase());
       if (!item) return send(res, 200, null);
       const photos =
         item.sensitiveHiddenPhoto || !item.coverPath

@@ -70,6 +70,32 @@ describe('the mock board fixture', () => {
     }
   });
 
+  it('resolves an item detail from the same fixture', async () => {
+    // get_public_item() reads the fixture by reference, not through search().
+    // Renaming the fixture once left this handler pointing at a name that no
+    // longer existed, and only the smoke gate noticed.
+    const detail = async (ref: string) => {
+      const res = await fetch(`${base}/rest/v1/rpc/get_public_item`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ p_ref: ref }),
+      });
+      expect(res.status).toBe(200);
+      return (await res.json()) as { item: { ref: string }; photos: unknown[] } | null;
+    };
+
+    const found = await detail('LF-2026-0007');
+    expect(found?.item.ref).toBe('LF-2026-0007');
+    expect(found?.photos).toHaveLength(1);
+
+    // a sensitive listing is on the board but never with a photo
+    const sensitive = await detail('LF-2026-0009');
+    expect(sensitive?.item.ref).toBe('LF-2026-0009');
+    expect(sensitive?.photos).toHaveLength(0);
+
+    expect(await detail('LF-2026-9999')).toBeNull();
+  });
+
   it('counts and pages the visible rows, not the hidden ones', async () => {
     const first = await search({ limit: 2 });
     expect(first.items).toHaveLength(2);
