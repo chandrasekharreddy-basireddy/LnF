@@ -69,3 +69,32 @@ not a build-loop one:
 5. **Mobile 360px polish and focus restoration** — needs a browser to judge, not code alone.
 
 Until one of these is written into the table above, a run should stop here rather than invent one.
+
+## Run of 2026-11-29, 12:08 IST — still no next item; 0052/0053 are now proved
+
+The table has no unchecked row but item 5, which is blocked on a written decision. This run built no
+feature and ticked nothing. Two things were wrong with the state of the file, and both are fixed:
+
+1. **The table was behind `main`.** Commit `83e17e3` ("a reporter can open their own listing while it
+   waits for review") landed *after* the note below and added migrations `0052` and `0053`. Both are
+   applied to the live project (`schema_migrations`: `20261129061011`, `20261129061108`) and CI was
+   green on `83e17e3`. The sentence "added no migration" below is true of the commit that wrote it,
+   not of `main`; this paragraph is the correction.
+2. **The verification gap `83e17e3` admitted is closed.** Its message said the reporter path "could
+   not be proved from the SQL harness — `auth.uid()` inside a SECURITY DEFINER function is resolved
+   from the PostgREST JWT, which that harness does not reproduce". That is not so: `00_bootstrap.sql`
+   defines `auth.uid()` over `request.jwt.claims`, and `99_assert.sql` already sets that claim for the
+   write-path probe. `99_assert.sql` now asserts, on every CI run, that a listing in
+   `pending_moderation` is returned to the person who reported it, and is `null` to a signed-in
+   stranger and to a caller with no session, and that the quarantine stub still answers with the
+   reference and the status only. The same block was run against the live database (the probe item
+   created and deleted inside one statement; no residue, confirmed) and passed.
+
+What was **not** verified this run: `npm run build` and `node scripts/smoke.mjs` could not be run in
+the build sandbox (2 GB, Node 20 — `next build` dies with a WebAssembly out-of-memory error before
+compiling). Lint, `npm test` (18 files, 265 tests) and `npm run typecheck` passed there. The SQL gate
+could not run locally either, because the sandbox has no Postgres server with `pgcrypto`/`pg_trgm`;
+CI's `postgres:16` job is the proof, and the item stays unticked until it is green.
+
+Still missing, unchanged: item 5 needs the owner's decision in writing, and the five candidates at the
+end of this file each need to be chosen before they become a row. Until then a run stops here.

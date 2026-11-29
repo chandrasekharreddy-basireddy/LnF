@@ -96,3 +96,50 @@ begin
 
   raise notice 'write path works: %', v_result ->> 'ref';
 end $$;
+
+-- a listing that has not been approved yet is readable by the person who
+-- reported it and by the desk, and by nobody else (0052 / 0053). The commit
+-- that shipped it could not prove the reporter path; this is the proof.
+do $$
+declare
+  v_ref text;
+  v_member uuid := '00000000-0000-4000-8000-000000000001';
+  v_item jsonb;
+begin
+  insert into public.items (type, status, category, title, public_description, event_date, reporter_id)
+  values ('found', 'pending_moderation', 'other', 'CI pending probe',
+          'A listing that has not been approved yet', current_date, v_member)
+  returning ref_code into v_ref;
+
+  -- the reporter can open their own listing while it waits for review
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', v_member, 'role', 'authenticated')::text, false);
+  v_item := public.get_public_item(v_ref);
+  if v_item -> 'item' ->> 'status' is distinct from 'pending_moderation' then
+    raise exception 'the reporter cannot open their own pending listing: %', v_item;
+  end if;
+
+  -- a signed-in stranger cannot
+  perform set_config('request.jwt.claims',
+    '{"sub":"00000000-0000-4000-8000-0000000000ff","role":"authenticated"}', false);
+  if public.get_public_item(v_ref) is not null then
+    raise exception 'a stranger can read a pending listing';
+  end if;
+
+  -- and a caller with no session at all cannot
+  perform set_config('request.jwt.claims', '{"role":"anon"}', false);
+  if public.get_public_item(v_ref) is not null then
+    raise exception 'an anonymous caller can read a pending listing';
+  end if;
+
+  -- quarantine still answers with the stub: reference and status, no photos
+  perform set_config('request.jwt.claims', '', false);
+  update public.items set status = 'quarantined' where ref_code = v_ref;
+  v_item := public.get_public_item(v_ref);
+  if v_item -> 'item' is distinct from jsonb_build_object('ref', v_ref, 'status', 'quarantined')
+     or v_item -> 'photos' is distinct from '[]'::jsonb then
+    raise exception 'the quarantine stub changed shape: %', v_item;
+  end if;
+
+  raise notice 'pending-listing visibility is correct';
+end $$;
