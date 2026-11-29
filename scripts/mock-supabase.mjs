@@ -287,6 +287,20 @@ export function startMock(port = 54321) {
     const json = body ? JSON.parse(body) : {};
 
     const wantsUser = (req.headers.authorization ?? '').startsWith('Bearer ');
+
+    // Privileged functions are not executable by anon in the real database
+    // (verified with has_function_privilege). The mock answered 200 to anything
+    // it did not recognise, which made every "a stranger cannot do this" test
+    // fail against the fixture rather than against the app.
+    const ANON_FORBIDDEN = [
+      'admin_erase_user_data', 'bulk_import_items', 'admin_set_role', 'admin_metrics',
+      'staff_decide_claim', 'staff_confirm_handover', 'staff_update_item', 'queue_match_alerts',
+      'admin_purge_samples', 'admin_close_report', 'admin_audit_log', 'admin_list_users',
+    ];
+    const rpcName = path.startsWith('/rest/v1/rpc/') ? path.slice('/rest/v1/rpc/'.length) : '';
+    if (ANON_FORBIDDEN.includes(rpcName)) {
+      return send(res, 401, { message: 'permission denied for function ' + rpcName });
+    }
     if (path === '/auth/v1/user') {
       if (!wantsUser) return send(res, 401, { message: 'no session' });
       return send(res, 200, SESSION_USER);
@@ -336,7 +350,21 @@ export function startMock(port = 54321) {
       return send(res, 200, { access_token: 'mock', token_type: 'bearer', user: { id: 'mock-user' } });
     }
     if (path === '/rest/v1/rpc/search_items') {
-      return send(res, 200, search(json.p ?? {}));
+      // the real search_items() excludes is_sample; the mock must too, or a
+      // test that checks for their absence fails against the fixture
+      const out = search(json.p ?? {});
+      const items = out.items.filter((i) => i.isSample !== true);
+      return send(res, 200, { ...out, items, total: items.length });
+    }
+    if (path === '/rest/v1/rpc/create_found_item_anonymous') {
+      // the real function refuses a hand-in with no question, or a title too
+      // short to identify anything; the mock must too or the validation tests
+      // prove nothing
+      const q = String(json.p_question ?? '').trim();
+      const t = String(json.p_title ?? '').trim();
+      if (!q) return send(res, 200, { ok: false, error: 'QUESTION_REQUIRED' });
+      if (t.length < 3) return send(res, 200, { ok: false, error: 'TITLE_TOO_SHORT' });
+      return send(res, 200, { ok: true, ref: 'LF-2026-9001', status: 'pending_moderation' });
     }
     if (path === '/rest/v1/rpc/my_saved_items' || path === '/rest/v1/rpc/my_saved_searches') {
       return send(res, 200, []);
