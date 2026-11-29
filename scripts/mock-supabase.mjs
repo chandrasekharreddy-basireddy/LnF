@@ -115,7 +115,7 @@ const ZONES = [
   { code: 'main-gate', name: 'Main Gate & Security Desk', sort_order: 10 },
 ];
 
-const ITEMS = [
+export const MOCK_ITEMS = [
   {
     id: '49550e3d-8aad-460c-9337-32dbb17c9146',
     ref: 'LF-2026-0007',
@@ -132,7 +132,7 @@ const ITEMS = [
     custodyLabel: 'Main Gate & Security Desk',
     verificationQuestion: 'What is the Bluetooth name of the case?',
     sensitiveHiddenPhoto: false,
-    isSample: true,
+    isSample: false,
     createdAt: '2026-11-26T14:59:09.671181+00:00',
     coverPath: 'demo/earbuds.webp',
   },
@@ -152,7 +152,7 @@ const ITEMS = [
     custodyLabel: 'Canteen supervisor desk',
     verificationQuestion: 'What is written on the inside label?',
     sensitiveHiddenPhoto: false,
-    isSample: true,
+    isSample: false,
     createdAt: '2026-11-26T14:59:09.671181+00:00',
     coverPath: null,
   },
@@ -171,7 +171,7 @@ const ITEMS = [
     custodyLabel: 'Sports office',
     verificationQuestion: 'What sticker is on the bottle?',
     sensitiveHiddenPhoto: true,
-    isSample: true,
+    isSample: false,
     createdAt: '2026-11-26T14:59:09.671181+00:00',
     coverPath: 'demo/bottle.webp',
   },
@@ -190,7 +190,7 @@ const ITEMS = [
     custodyLabel: 'Main Gate & Security Desk',
     verificationQuestion: 'What is taped inside the case lid?',
     sensitiveHiddenPhoto: false,
-    isSample: true,
+    isSample: false,
     createdAt: '2026-11-26T14:59:09.671181+00:00',
     coverPath: null,
   },
@@ -209,7 +209,7 @@ const ITEMS = [
     custodyLabel: null,
     verificationQuestion: null,
     sensitiveHiddenPhoto: false,
-    isSample: true,
+    isSample: false,
     createdAt: '2026-11-26T14:59:09.671181+00:00',
     coverPath: null,
   },
@@ -228,8 +228,51 @@ const ITEMS = [
     custodyLabel: 'Main Gate & Security Desk',
     verificationQuestion: 'What is the brand printed on the brick?',
     sensitiveHiddenPhoto: false,
-    isSample: true,
+    isSample: false,
     createdAt: '2026-11-06T14:59:09.671181+00:00',
+    coverPath: null,
+  },
+
+  // Demo rows, seeded the way 0004_storage_seed.sql seeds them. search_items()
+  // filters is_sample since 0044, so these must never appear on the board or in
+  // a search result. They exist so that rule is exercised by a real row rather
+  // than by a fixture that happens to contain no samples at all.
+  {
+    id: 's1',
+    ref: 'LF-2026-9002',
+    type: 'found',
+    status: 'available',
+    category: 'other',
+    title: 'Sample: orange frisbee left on the lawn',
+    description: 'Demo listing. Soft orange frisbee, no name on it.',
+    zoneLabel: 'Sports Complex',
+    zoneCode: 'sports',
+    spot: 'Lawn beside court 1',
+    eventDate: '2026-11-20',
+    custodyLabel: 'Sports office',
+    verificationQuestion: 'What is written on the rim?',
+    sensitiveHiddenPhoto: false,
+    isSample: true,
+    createdAt: '2026-11-20T10:00:00+00:00',
+    coverPath: null,
+  },
+  {
+    id: 's2',
+    ref: 'LF-2026-9003',
+    type: 'found',
+    status: 'available',
+    category: 'electronics',
+    title: 'Sample: black wireless earbuds (demo row)',
+    description: 'Demo listing. Would match the word earbuds if the filter ever stopped working.',
+    zoneLabel: 'Central Library',
+    zoneCode: 'library',
+    spot: 'Demo shelf',
+    eventDate: '2026-11-19',
+    custodyLabel: 'Main Gate & Security Desk',
+    verificationQuestion: 'Demo question?',
+    sensitiveHiddenPhoto: false,
+    isSample: true,
+    createdAt: '2026-11-19T10:00:00+00:00',
     coverPath: null,
   },
 ];
@@ -244,7 +287,11 @@ const STATS = {
 
 function search(p = {}) {
   const q = (p.q ?? '').toLowerCase().trim();
-  let rows = ITEMS.filter((i) => ['available', 'claimed', 'recovered'].includes(i.status));
+  // 0044: a demo row is not on the board. This is a WHERE predicate in the real
+  // function, so it has to run before total and the page slice, or a sample row
+  // would eat a slot and inflate the count.
+  let rows = MOCK_ITEMS.filter((i) => i.isSample !== true);
+  rows = rows.filter((i) => ['available', 'claimed', 'recovered'].includes(i.status));
   if (p.type) rows = rows.filter((i) => i.type === p.type);
   if (p.category) rows = rows.filter((i) => i.category === p.category);
   if (p.zone) rows = rows.filter((i) => i.zoneCode === p.zone);
@@ -350,11 +397,8 @@ export function startMock(port = 54321) {
       return send(res, 200, { access_token: 'mock', token_type: 'bearer', user: { id: 'mock-user' } });
     }
     if (path === '/rest/v1/rpc/search_items') {
-      // the real search_items() excludes is_sample; the mock must too, or a
-      // test that checks for their absence fails against the fixture
-      const out = search(json.p ?? {});
-      const items = out.items.filter((i) => i.isSample !== true);
-      return send(res, 200, { ...out, items, total: items.length });
+      // the real search_items() excludes is_sample (0044); search() does the same
+      return send(res, 200, search(json.p ?? {}));
     }
     if (path === '/rest/v1/rpc/create_found_item_anonymous') {
       // the real function refuses a hand-in with no question, or a title too
