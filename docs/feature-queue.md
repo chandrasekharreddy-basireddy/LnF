@@ -156,3 +156,34 @@ two repository secrets; it is not something a build run can do.
 
 Unchanged blocker: item 5 needs the owner's decision on `/legal/privacy` in writing, and the five
 candidates above each need to be chosen by the owner before they become a row.
+
+## Run of 2026-11-29, 20:05 IST — still no next item, and the sandbox limit was ours, not the machine's
+
+No feature was built and nothing was ticked: item 5 is still the only unchecked row and it is
+blocked on a written decision. `main` is `bd7678a`.
+
+Two corrections to earlier runs recorded in this file:
+
+1. **`npm run build` and `node scripts/smoke.mjs` do run in this sandbox.** The runs of 12:08, 16:01
+   and 18:00 reported that `next build` dies with a WebAssembly out-of-memory error in "2 GB". The
+   real cap is `ulimit -v` = 1536000 kB — a 1.5 GB *address space* limit, not the 2 GB of RAM. With
+   `ulimit -v unlimited` the same commands finish: vitest's WASM parser loads and `next build`
+   completes in about 1m37s. The image also ships Node 20.20.2 while `package.json` requires >=22,
+   so `npm ci` refuses before anything else runs; `npm i node@22` puts 22.23.5 on `PATH`.
+2. Because of (1), this run ran the whole gate locally instead of leaning on CI for build and smoke.
+   Future runs have no reason to skip either one.
+
+Verified on a clean clone of `bd7678a` (Node 22.23.5, `ulimit -v unlimited`, build against
+`scripts/mock-supabase.mjs`):
+
+- `npm run lint` — clean. `npm run typecheck` — clean.
+- `npm test` — 19 files, 271 tests, all passing.
+- `npm run build` — succeeds; preflight accepts the local mock URL.
+- `node scripts/smoke.mjs` — 35 routes, "all checks passed", no server errors.
+- CI on `bd7678a`: `verify`, `e2e` and `Migrations against a real Postgres` all succeeded.
+- No migration drift: the live project lists 56 applied migrations, the repo carries 56 files, and
+  the latest on both sides is `0056_storage_uploads_through_server`.
+
+Not done this run: no feature, no migration, nothing applied to the live project — there was no
+queue row to build. Unchanged blocker: item 5 needs the owner's decision on `/legal/privacy` in
+writing, and the five candidates above each need to be chosen by the owner before they become a row.
