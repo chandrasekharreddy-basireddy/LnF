@@ -1,5 +1,16 @@
 # Postman tests
 
+## Just want to run it? One file.
+
+Import **`lnf-postman-ready.json`** into Postman and press **Run**. The base URL, Supabase URL
+and publishable key are already set for the deployed site; there is no environment to select and
+no command to type. Only `cronSecret` is blank — paste it into the collection's Variables tab if
+you want group 2 to pass completely.
+
+---
+
+# Postman tests (development set)
+
 A contract suite for the API the app actually calls: its own routes, and the Supabase RPCs behind
 every page. 15 requests in five groups.
 
