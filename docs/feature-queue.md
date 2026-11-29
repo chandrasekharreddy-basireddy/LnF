@@ -115,3 +115,44 @@ blocked on a written decision. Read-only verification of `main` at `20180ec`:
 Unchanged blocker: item 5 needs the owner's decision on `/legal/privacy` in writing, and the five
 candidates above each need to be chosen by the owner before they become a row. A run that invented
 one would put unasked-for work on `main`.
+
+## Run of 2026-11-29, 18:00 IST — no next item, and `main` was red: fixed
+
+No feature was built and nothing was ticked. Item 5 is still the only unchecked row and it is
+blocked on a written decision, so there was no next unchecked feature to build.
+
+What the run found instead was a red `main`. `d03783d` ("34-request Postman suite") taught
+`scripts/mock-supabase.mjs` the rule from migration 0044 — `search_items()` skips `is_sample` — but
+every row in the fixture was flagged as a sample, so the board answered zero items. On `d03783d`,
+CI failed in `verify` (three smoke checks: board count, home lists an item, `earbuds` search) and in
+`e2e` (the two public-board specs that look for the earbuds link, across three projects). Both jobs
+were red on `b58c5c0` as well.
+
+The fix, in two commits:
+
+- `4317323` — the fixture carries six genuine listings and two demo rows that must stay hidden, one
+  of which contains "earbuds" so the filter has something to remove. The six are not invented:
+  `STATS` already counted them as real (4 open found, 1 lost, 1 recovered). The predicate also moved
+  into `search()` ahead of `total` and the page slice, where 0044 puts it in the SQL; as a
+  post-filter a demo row ate a slot and inflated the count.
+- `c30980e` — CI caught the follow-up: the rename to `MOCK_ITEMS` left `get_public_item()` reading
+  `ITEMS`, so every `/items/[ref]` render threw and the mock process died. `tests/unit/mock-fixture.test.ts`
+  now covers `get_public_item` as well as `search_items`, which is the gap that let it through.
+
+Verified: CI green on `c30980e` — `verify` (lint, 19 files / 271 tests, typecheck, build, smoke
+"all checks passed" with no server errors, both guardrails), `e2e` (55 passed) and `Migrations
+against a real Postgres`. Locally: lint, typecheck and the unit suite pass; `npm run build` and
+`node scripts/smoke.mjs` still cannot run in this sandbox (`next build` dies with a WebAssembly
+out-of-memory error in 2 GB, on both Turbopack and webpack), so CI is the proof for those two.
+
+No migration was added or applied this run, so there is no drift to report.
+
+**Not a queue item, but an owner action.** The `Backup` workflow has never produced a backup: the
+run on 2026-11-29 failed at its first guard with `SUPABASE_DB_URL is not set`, and
+`BACKUP_AGE_RECIPIENT` is unset too. Neither `docs/operations.md` nor `docs/deployment.md` mentions
+the workflow or the two secrets, so nothing tells the owner to set them. On the free plan there is
+no point-in-time recovery, which makes this the only copy that would exist. It needs a decision and
+two repository secrets; it is not something a build run can do.
+
+Unchanged blocker: item 5 needs the owner's decision on `/legal/privacy` in writing, and the five
+candidates above each need to be chosen by the owner before they become a row.
