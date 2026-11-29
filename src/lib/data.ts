@@ -1,4 +1,5 @@
 import { cache } from 'react';
+import { cookies } from 'next/headers';
 import { supabaseServer } from './supabase-server';
 import type { ReportSnapshot } from './monthly-report';
 import type { CustodyPayload } from './custody';
@@ -163,6 +164,14 @@ export const zones = cache(async function zones(): Promise<{ code: string; name:
 
 export const currentUser = cache(async function currentUser(): Promise<SessionUser | null> {
   try {
+    // Most visitors are signed out. getUser() is a network round trip to the
+    // auth server, and paying it on every public page for an anonymous reader
+    // was the single largest cost on the home page: board_stats() itself runs in
+    // 0ms, so the ~950ms the health endpoint measured was this call plus TLS.
+    // No session cookie means there is nobody to ask about.
+    const jar = await cookies();
+    if (!jar.getAll().some((c) => c.name.startsWith('sb-'))) return null;
+
     const supabase = await supabaseServer();
     const { data: auth } = await supabase.auth.getUser();
     if (!auth?.user) return null;

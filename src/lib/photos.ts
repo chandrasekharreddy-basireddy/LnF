@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { supabaseServer } from './supabase-server';
+import { supabaseAdmin, supabaseServer } from './supabase-server';
 import { dhashFromImage } from './phash-image';
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -21,6 +21,17 @@ export async function processAndUploadPhotos(
 ): Promise<UploadOutcome> {
   const outcome: UploadOutcome = { inserted: 0, hashed: 0, skipped: [] };
   const supabase = await supabaseServer();
+  // The bucket no longer accepts a client upload: the re-encode below is the
+  // only thing that strips EXIF, so the write has to happen with the service
+  // role or not at all.
+  const writer = supabaseAdmin();
+  if (!writer) {
+    return {
+      inserted: 0,
+      hashed: 0,
+      skipped: files.map((f) => `${f.name}: photo storage is not configured on this deployment`),
+    };
+  }
   const accepted = files.filter((f) => f && f.size > 0).slice(0, MAX_FILES);
   if (!accepted.length) return outcome;
 
@@ -55,7 +66,7 @@ export async function processAndUploadPhotos(
       const meta = await sharp(output).metadata();
 
       const path = `${userId}/${ref}/${Date.now()}-${i}.webp`;
-      const { error } = await supabase.storage.from('item-photos').upload(path, output, {
+      const { error } = await writer.storage.from('item-photos').upload(path, output, {
         contentType: 'image/webp',
         upsert: false,
       });
