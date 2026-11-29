@@ -4,7 +4,28 @@
     "description": "Contract tests for the L&F API: the app's own routes and the Supabase RPCs behind every page, including what an anonymous caller may and may not do.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  "variable": [],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://landf.vercel.app"
+    },
+    {
+      "key": "supabaseUrl",
+      "value": "https://yxbutwmirhzaueaulgsr.supabase.co"
+    },
+    {
+      "key": "anonKey",
+      "value": "sb_publishable_mmAosCrFt0l4FnHXr0rIag_h_kKezTr"
+    },
+    {
+      "key": "cronSecret",
+      "value": "6df11391a3152490d55cea1d96d62bdcc57ce9264c87ee2a9bb4dda053e0ce50"
+    },
+    {
+      "key": "itemRef",
+      "value": "LF-2026-0031"
+    }
+  ],
   "item": [
     {
       "name": "1 \u00b7 Health and configuration",
