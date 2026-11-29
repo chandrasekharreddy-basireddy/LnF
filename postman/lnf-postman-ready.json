@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "L&F \u2014 Lost and Found (ready to run)",
-    "description": "Import this one file and press Run. baseUrl, supabaseUrl and anonKey are already set for landf.vercel.app. Only cronSecret is blank \u2014 paste it in the collection's Variables tab if you want group 2 to fully pass; without it that group shows 3 pass, 1 fail, which is correct.\n\nGroup 5 creates one or two rows titled 'Postman probe umbrella'. Delete them with:\ndelete from public.items where title like 'Postman probe umbrella%';",
+    "description": "Contract tests for the L&F API. Covers the app's own routes and the Supabase RPCs the app actually calls, including the authorisation boundaries: what an anonymous caller may and may not do.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -48,7 +48,10 @@
                   "const b = pm.response.json();",
                   "pm.test('database reachable', () => pm.expect(b.database).to.eql('reachable'));",
                   "pm.test('supabase configured', () => pm.expect(b.configured).to.eql('yes'));",
-                  "pm.test('reports a build stamp', () => pm.expect(b.build).to.be.a('string').and.not.empty);"
+                  "pm.test('reports a build stamp', () => {",
+                  "  pm.expect(b.build, 'no build field').to.be.a('string');",
+                  "  pm.expect(b.build.length, 'build stamp is empty').to.be.above(0);",
+                  "});"
                 ]
               }
             }

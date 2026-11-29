@@ -36,7 +36,10 @@
                   "const b = pm.response.json();",
                   "pm.test('database reachable', () => pm.expect(b.database).to.eql('reachable'));",
                   "pm.test('supabase configured', () => pm.expect(b.configured).to.eql('yes'));",
-                  "pm.test('reports a build stamp', () => pm.expect(b.build).to.be.a('string').and.not.empty);"
+                  "pm.test('reports a build stamp', () => {",
+                  "  pm.expect(b.build, 'no build field').to.be.a('string');",
+                  "  pm.expect(b.build.length, 'build stamp is empty').to.be.above(0);",
+                  "});"
                 ]
               }
             }
