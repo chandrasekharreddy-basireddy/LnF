@@ -98,3 +98,20 @@ CI's `postgres:16` job is the proof, and the item stays unticked until it is gre
 
 Still missing, unchanged: item 5 needs the owner's decision in writing, and the five candidates at the
 end of this file each need to be chosen before they become a row. Until then a run stops here.
+
+## Run of 2026-11-29, 16:01 IST — head verified, still no next item
+
+No feature was built and nothing was ticked: item 5 is still the only unchecked row and it is
+blocked on a written decision. Read-only verification of `main` at `20180ec`:
+
+- Locally: `npm run lint`, `npm test` (18 files, 265 tests) and `npm run typecheck` pass.
+  `npm run build` still aborts in this sandbox (`memory allocation of 3640232 bytes failed` while
+  `next build` runs its TypeScript pass, 2 GB RAM), so `node scripts/smoke.mjs` cannot be reached
+  here; CI remains the proof for both.
+- CI on `20180ec` is green: `verify`, `Migrations against a real Postgres` and `e2e` all succeeded.
+- No migration drift: the live project lists every migration the repo has, through
+  `0056_storage_uploads_through_server`.
+
+Unchanged blocker: item 5 needs the owner's decision on `/legal/privacy` in writing, and the five
+candidates above each need to be chosen by the owner before they become a row. A run that invented
+one would put unasked-for work on `main`.
